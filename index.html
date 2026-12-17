@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What a Wrong Answer Costs — prototype</title>
+<style>
+  :root{
+    --ink:#15181c; --muted:#6b7280; --hair:#d7dade; --paper:#ffffff;
+    --bg:#f4f3ef; --accent:#b45309; --accentbg:#fffaf0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font:400 15px/1.55 "Segoe UI",Helvetica,Arial,sans-serif;
+    color:var(--ink); background:var(--bg);
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    padding:24px 16px 48px;
+  }
+  header{width:100%;max-width:880px;border-bottom:1.6px solid var(--ink);padding-bottom:10px;margin-bottom:6px}
+  .kicker{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  h1{font-size:21px;font-weight:700;letter-spacing:-.01em;margin-top:3px}
+  .sub{font-size:13px;color:var(--muted);margin-top:4px}
+
+  main{width:100%;max-width:880px;display:flex;gap:28px;align-items:flex-start;margin-top:22px;flex-wrap:wrap}
+
+  .stage{flex:0 0 auto;width:360px;max-width:100%}
+  .frame{position:relative;background:var(--paper);border:1px solid var(--hair);
+         border-radius:10px;overflow:hidden;cursor:pointer;line-height:0}
+  .frame img{width:100%;height:auto;display:block;-webkit-user-drag:none;user-select:none}
+  .hot{position:absolute;border:1.5px dashed var(--accent);border-radius:5px;cursor:pointer;
+        background:rgba(180,83,9,.06)}
+  .hot:hover{background:rgba(180,83,9,.16)}
+  .hot::after{content:"skip";position:absolute;right:4px;bottom:2px;font-size:9px;
+        letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:700}
+  .hint{font-size:11.5px;color:var(--muted);text-align:center;margin-top:9px}
+
+  .side{flex:1 1 300px;min-width:260px}
+  .step{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  .cap{font-size:14.5px;margin-top:8px}
+  .meter{display:inline-block;margin-top:14px;padding:7px 13px;border:1px solid var(--hair);
+         border-radius:999px;background:var(--paper);font-size:13px}
+  .meter b{font-size:17px;letter-spacing:-.01em}
+  .meter.flat{border-color:var(--accent);background:var(--accentbg);color:var(--accent)}
+
+  .choice{margin-top:18px;padding:12px 14px;border:1px solid var(--accent);
+          border-radius:8px;background:var(--accentbg);font-size:13.5px;color:#7c3d06}
+  .choice b{display:block;margin-bottom:3px}
+
+  nav{margin-top:22px;display:flex;gap:10px;flex-wrap:wrap}
+  button{font:inherit;font-size:13px;padding:8px 15px;border:1px solid var(--ink);
+         border-radius:999px;background:var(--paper);color:var(--ink);cursor:pointer}
+  button:hover{background:var(--ink);color:var(--paper)}
+  button:disabled{opacity:.3;cursor:default}
+  button:disabled:hover{background:var(--paper);color:var(--ink)}
+
+  .trail{margin-top:20px;display:flex;gap:5px;flex-wrap:wrap}
+  .dot{width:26px;height:26px;border-radius:50%;border:1px solid var(--hair);background:var(--paper);
+       font-size:10.5px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted)}
+  .dot.on{border-color:var(--ink);background:var(--ink);color:var(--paper);font-weight:700}
+  .dot.seen{border-color:var(--ink);color:var(--ink)}
+
+  footer{width:100%;max-width:880px;margin-top:34px;padding-top:12px;
+         border-top:1px solid var(--hair);font-size:11.5px;color:var(--muted)}
+  @media (max-width:720px){ .stage{width:100%} main{gap:18px} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="kicker">Human&ndash;Computer Interaction (INFR11299) &middot; Coursework 2 &middot; B219657</div>
+  <h1>What a Wrong Answer Costs</h1>
+  <div class="sub">An interactive prototype. Every screen is a hand-drawn sheet; click to move through one lesson.</div>
+</header>
+
+<main>
+  <div class="stage">
+    <div class="frame" id="frame">
+      <img id="shot" alt="">
+      <div class="hot" id="hot" hidden></div>
+    </div>
+    <div class="hint" id="hint">Click the screen to continue</div>
+  </div>
+
+  <div class="side">
+    <div class="step" id="step"></div>
+    <div class="cap" id="cap"></div>
+    <div class="meter" id="meter"></div>
+    <div class="choice" id="choice" hidden></div>
+    <nav>
+      <button id="back">&larr; Back</button>
+      <button id="restart">Restart</button>
+    </nav>
+    <div class="trail" id="trail"></div>
+  </div>
+</main>
+
+<footer>
+  The meter falls by one for every new sentence, whether the answer is right or wrong, and never for a
+  repetition. Energy is spent again only if the learner chooses to skip a repetition.
+</footer>
+
+<script>
+const S = {
+  "1":  {img:"screens/panel-1.jpg",  e:20, label:"Home",
+         cap:"The lesson is open and the meter reads 20.", next:"2"},
+  "2":  {img:"screens/panel-2.jpg",  e:19, label:"New sentence 1",
+         cap:"A new sentence arrives and the meter falls to 19. Answered correctly.", next:"3"},
+  "3":  {img:"screens/panel-3.jpg",  e:18, label:"New sentence 2 &mdash; answered wrongly",
+         cap:"The meter falls to 18. The deduction is for the sentence being new, not for the answer being wrong. The item is marked to return later in this lesson.", next:"4"},
+  "4":  {img:"screens/panel-4.jpg",  e:17, label:"New sentence 3", cap:"Correct. 17.", next:"5"},
+  "5":  {img:"screens/panel-5.jpg",  e:16, label:"New sentence 4",
+         cap:"The last new sentence. 16. All four new sentences have now been met.", next:"6"},
+  "6":  {img:"screens/panel-6.jpg",  e:16, flat:true, label:"The repetition returns",
+         cap:"The marked item comes back inside the same lesson. The meter still reads 16: a repetition is not new material, so it is not charged for.",
+         next:"7a",
+         hot:{x:3,y:85,w:47,h:14, to:"7b"},
+         choice:["Two ways out","Answer it and the meter does not move. Or use <i>Skip &minus;1 energy</i> at the bottom left &mdash; the paid option, sitting beside the item rather than in front of it."]},
+  "7a": {img:"screens/panel-7a.jpg", e:16, flat:true, label:"Repetition worked through",
+         cap:"Answered correctly. The meter has not moved since the last new sentence.", next:"8a"},
+  "7b": {img:"screens/panel-7b.jpg", e:15, label:"Repetition skipped",
+         cap:"One unit buys the option not to repeat. 15.", next:"8b"},
+  "8a": {img:"screens/panel-8a.jpg", e:16, label:"Summary &mdash; worked through",
+         cap:"Four new sentences, four units. A learner who made no mistake at all would have spent exactly the same.", next:"9"},
+  "8b": {img:"screens/panel-8b.jpg", e:15, label:"Summary &mdash; skipped",
+         cap:"Four for the new sentences and one for the skip. Five.", next:"9"},
+  "9":  {img:"screens/panel-9.jpg",  e:0,  label:"The meter at zero",
+         cap:"New lessons are gated. Review stays open, and outstanding repetitions can still be cleared.", next:"1"}
+};
+const ORDER = ["1","2","3","4","5","6","7a","8a","7b","8b","9"];
+
+const $ = id => document.getElementById(id);
+let cur = "1", hist = [], seen = new Set(["1"]);
+
+function render(){
+  const s = S[cur];
+  $("shot").src = s.img;
+  $("shot").alt = "Prototype screen: " + s.label.replace(/&mdash;/g,"-");
+  $("step").innerHTML = s.label;
+  $("cap").innerHTML = s.cap;
+
+  const m = $("meter");
+  m.innerHTML = "Energy <b>" + s.e + "</b>" + (s.flat ? " &nbsp;&middot;&nbsp; unchanged" : "");
+  m.className = "meter" + (s.flat ? " flat" : "");
+
+  const h = $("hot");
+  if (s.hot){
+    h.hidden = false;
+    h.style.left = s.hot.x+"%"; h.style.top = s.hot.y+"%";
+    h.style.width = s.hot.w+"%"; h.style.height = s.hot.h+"%";
+  } else h.hidden = true;
+
+  const c = $("choice");
+  if (s.choice){ c.hidden=false; c.innerHTML = "<b>"+s.choice[0]+"</b>"+s.choice[1]; }
+  else c.hidden = true;
+
+  $("hint").textContent = s.hot ? "Click the outlined control, or anywhere else on the screen"
+                                : (cur==="9" ? "Click to start again" : "Click the screen to continue");
+  $("back").disabled = hist.length === 0;
+
+  $("trail").innerHTML = "";
+  ORDER.forEach(k => {
+    const d = document.createElement("div");
+    d.className = "dot" + (k===cur ? " on" : (seen.has(k) ? " seen" : ""));
+    d.textContent = k;
+    d.title = S[k].label.replace(/&mdash;/g,"-");
+    d.onclick = ev => { ev.stopPropagation(); hist.push(cur); cur = k; seen.add(k); render(); };
+    $("trail").appendChild(d);
+  });
+}
+
+function go(to){ hist.push(cur); cur = to; seen.add(to); render(); }
+
+$("frame").onclick = () => go(S[cur].next);
+$("hot").onclick  = ev => { ev.stopPropagation(); go(S[cur].hot.to); };
+$("back").onclick = () => { if (hist.length){ cur = hist.pop(); render(); } };
+$("restart").onclick = () => { hist = []; cur = "1"; seen = new Set(["1"]); render(); };
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); go(S[cur].next); }
+  if (e.key === "ArrowLeft" && hist.length) { cur = hist.pop(); render(); }
+});
+
+render();
+</script>
+</body>
+</html>
