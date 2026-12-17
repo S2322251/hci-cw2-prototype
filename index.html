@@ -179,6 +179,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowLeft" && hist.length) { cur = hist.pop(); render(); }
 });
 
+Object.values(S).forEach(s => { const i = new Image(); i.src = s.img; });
 render();
 </script>
 </body>
